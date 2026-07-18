@@ -2,9 +2,10 @@
 
 declare(strict_types = 1);
 
-namespace jojoe77777\FormAPI;
+namespace rezvy\BetterForm;
 
 use pocketmine\form\FormValidationException;
+use pocketmine\player\Player;
 use function count;
 use function var_dump;
 
@@ -12,6 +13,8 @@ class CustomForm extends Form {
 
     private array $labelMap = [];
     private array $validationMethods = [];
+    /** @var (callable(Player, CustomFormResponse): void)|null */
+    private $onSubmitCallback = null;
 
     /**
      * @param callable|null $callable
@@ -21,6 +24,40 @@ class CustomForm extends Form {
         $this->data["type"] = "custom_form";
         $this->data["title"] = "";
         $this->data["content"] = [];
+    }
+
+    public function onSubmit(callable $callback): self
+    {
+        $this->onSubmitCallback = $callback;
+        return $this;
+    }
+
+    public function handleResponse(Player $player, $data): void
+    {
+        if ($data === null) {
+            if ($this->onCloseCallback !== null) {
+                ($this->onCloseCallback)($player);
+            } else {
+                $callable = $this->getCallable();
+                if ($callable !== null) {
+                    $callable($player, null);
+                }
+            }
+            return;
+        }
+
+        $this->processData($data);
+
+        if ($this->onSubmitCallback !== null) {
+            $response = new CustomFormResponse($data);
+            ($this->onSubmitCallback)($player, $response);
+            return;
+        }
+
+        $callable = $this->getCallable();
+        if ($callable !== null) {
+            $callable($player, $data);
+        }
     }
 
     public function processData(&$data) : void {
@@ -204,6 +241,46 @@ class CustomForm extends Form {
     private function addContent(array $content) : self {
         $this->data["content"][] = $content;
         return $this;
+    }
+
+    /**
+     * Fluent helper to add an input field (key/name as first parameter).
+     */
+    public function addInputField(string $key, string $text, string $placeholder = "", ?string $default = null): self
+    {
+        return $this->addInput($text, $placeholder, $default, $key);
+    }
+
+    /**
+     * Fluent helper to add a toggle field (key/name as first parameter).
+     */
+    public function addToggleField(string $key, string $text, ?bool $default = null): self
+    {
+        return $this->addToggle($text, $default, $key);
+    }
+
+    /**
+     * Fluent helper to add a slider field (key/name as first parameter).
+     */
+    public function addSliderField(string $key, string $text, int $min, int $max, int $step = -1, int $default = -1): self
+    {
+        return $this->addSlider($text, $min, $max, $step, $default, $key);
+    }
+
+    /**
+     * Fluent helper to add a step slider field (key/name as first parameter).
+     */
+    public function addStepSliderField(string $key, string $text, array $steps, int $defaultIndex = -1): self
+    {
+        return $this->addStepSlider($text, $steps, $defaultIndex, $key);
+    }
+
+    /**
+     * Fluent helper to add a dropdown field (key/name as first parameter).
+     */
+    public function addDropdownField(string $key, string $text, array $options, ?int $default = null): self
+    {
+        return $this->addDropdown($text, $options, $default, $key);
     }
 
 }
